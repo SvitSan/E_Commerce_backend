@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -7,18 +6,19 @@ use Illuminate\Database\Eloquent\Model;
 class Product extends Model
 {
     protected $fillable = [
-        'name', 'slug', 'category_id', 'description', 'price', 'stock', 'image'
+        'category_id', 'name', 'slug',
+        'description', 'price', 'stock', 'image'
     ];
 
-    // Product belongs to a category
+    // Product belongs to one category
     public function category()
     {
         return $this->belongsTo(Category::class);
     }
 
-    // Product has many order items
-    public function orderItems()
+    // ✅ THIS WAS MISSING - Add this!
+    public function reviews()
     {
-        return $this->hasMany(OrderItem::class);
+        return $this->hasMany(Review::class);
     }
 }
