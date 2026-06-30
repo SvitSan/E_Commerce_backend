@@ -11,10 +11,10 @@
     // Use the model's unified accessor which handles both uploaded files and external URLs
     $imageUrl = $product->image_url;
     $placeholder = match($size) {
-        'thumbnail' => 'https://via.placeholder.com/50x50/e0e0e0/999999?text=No+Image',
-        'medium' => 'https://via.placeholder.com/200x200/e0e0e0/999999?text=No+Image',
-        'large' => 'https://via.placeholder.com/400x400/e0e0e0/999999?text=No+Image',
-        default => 'https://via.placeholder.com/50x50/e0e0e0/999999?text=No+Image'
+        'thumbnail' => asset('storage/products/placeholder.svg'),
+        'medium' => asset('storage/products/placeholder.svg'),
+        'large' => asset('storage/products/placeholder.svg'),
+        default => asset('storage/products/placeholder.svg')
     };
 
     $imageClass = match($size) {

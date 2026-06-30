@@ -11,6 +11,13 @@ class Product extends Model
         'description', 'price', 'stock', 'image', 'image_url'
     ];
 
+    /**
+     * Image source types for tracking
+     */
+    const IMAGE_SOURCE_NONE = 'none';
+    const IMAGE_SOURCE_UPLOAD = 'upload';
+    const IMAGE_SOURCE_URL = 'url';
+
     // Product belongs to one category
     public function category()
     {
@@ -20,6 +27,23 @@ class Product extends Model
     public function reviews()
     {
         return $this->hasMany(Review::class);
+    }
+
+    /**
+     * Get the image source type (upload, url, or none)
+     * Useful for displaying badges or conditional logic in views
+     */
+    public function getImageSourceAttribute(): string
+    {
+        if (!empty($this->attributes['image'])) {
+            return self::IMAGE_SOURCE_UPLOAD;
+        }
+        
+        if (!empty($this->attributes['image_url'])) {
+            return self::IMAGE_SOURCE_URL;
+        }
+        
+        return self::IMAGE_SOURCE_NONE;
     }
 
     /**
@@ -41,16 +65,25 @@ class Product extends Model
 
     /**
      * Get the product image URL (unified accessor)
-     * Order: uploaded file -> external URL -> default placeholder
+     * Priority: uploaded file -> external URL -> default placeholder
      *
-     * Handles various path formats and ensures file exists before returning URL.
+     * This accessor ensures images always display correctly:
+     * 1. Checks for uploaded file in storage/app/public/
+     * 2. Validates file exists before returning URL
+     * 3. Falls back to external URL if provided
+     * 4. Returns local placeholder as last resort
+     *
+     * Database storage:
+     * - 'image' field: stores relative path like "products/abc123.jpg"
+     * - 'image_url' field: stores external URL like "https://example.com/image.jpg"
+     * - Both fields: NULL when no image (placeholder used)
      */
     public function getImageUrlAttribute(): string
     {
         $image    = $this->attributes['image']    ?? null;
         $imageUrl = $this->attributes['image_url'] ?? null;
 
-        // Try uploaded file first
+        // Priority 1: Try uploaded file first
         if (!empty($image)) {
             // Normalize path - ensure it has 'products/' prefix
             $path = $image;
@@ -58,23 +91,25 @@ class Product extends Model
                 $path = 'products/' . ltrim($path, '/');
             }
             
-            // Check if file exists in storage
+            // Check if file actually exists in storage
             $fullPath = storage_path('app/public/' . $path);
             if (file_exists($fullPath)) {
+                // File exists, return public URL
                 return Storage::url($path);
             }
             
-            // If file doesn't exist, clear the invalid path
-            // This prevents showing broken images
+            // File doesn't exist - invalid path, skip to next option
+            // This prevents broken image icons
         }
 
-        // Try external URL
+        // Priority 2: Try external URL
         if (!empty($imageUrl)) {
+            // Return external URL as-is (could be https://example.com/image.jpg)
             return $imageUrl;
         }
 
-        // Default placeholder
-        return 'https://via.placeholder.com/600x600/e0e0e0/999999?text=No+Image';
+        // Priority 3: Default placeholder (local SVG, no external dependency)
+        return asset('storage/products/placeholder.svg');
     }
 
     /**
@@ -87,5 +122,32 @@ class Product extends Model
         if (!empty($this->attributes['image'])) {
             Storage::disk('public')->delete($this->attributes['image']);
         }
+    }
+
+    /**
+     * Get the full storage path for the uploaded image
+     * Useful for debugging or file operations
+     */
+    public function getImageStoragePath(): ?string
+    {
+        if (empty($this->attributes['image'])) {
+            return null;
+        }
+        
+        $path = $this->attributes['image'];
+        if (!str_starts_with($path, 'products/')) {
+            $path = 'products/' . ltrim($path, '/');
+        }
+        
+        return storage_path('app/public/' . $path);
+    }
+
+    /**
+     * Check if the uploaded image file actually exists in storage
+     */
+    public function imageFileExists(): bool
+    {
+        return !empty($this->attributes['image']) 
+            && file_exists($this->getImageStoragePath());
     }
 }
