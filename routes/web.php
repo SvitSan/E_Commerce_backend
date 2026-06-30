@@ -7,6 +7,22 @@ use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\UserController;
 
+// Debug route - REMOVE AFTER TESTING
+Route::get('/debug/product/{id}', function ($id) {
+    $product = \App\Models\Product::findOrFail($id);
+    
+    return response()->json([
+        'id' => $product->id,
+        'name' => $product->name,
+        'image_db' => $product->image,
+        'image_url_db' => $product->image_url,
+        'image_display' => $product->image_display,
+        'has_image' => $product->hasImage(),
+        'file_exists' => $product->image ? file_exists(public_path('storage/' . $product->image)) : false,
+        'full_path' => $product->image ? public_path('storage/' . $product->image) : null,
+    ]);
+});
+
 // Redirect root to admin login
 Route::get('/', function () {
     return redirect()->route('admin.login');

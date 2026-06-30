@@ -43,22 +43,37 @@ class Product extends Model
      * Get the product image URL (unified accessor)
      * Order: uploaded file -> external URL -> default placeholder
      *
-     * Safe against models that were never loaded from the DB
-     * (e.g. cloned instances during tests).
+     * Handles various path formats and ensures file exists before returning URL.
      */
-    public function getImageDisplayAttribute(): string
+    public function getImageUrlAttribute(): string
     {
         $image    = $this->attributes['image']    ?? null;
         $imageUrl = $this->attributes['image_url'] ?? null;
 
+        // Try uploaded file first
         if (!empty($image)) {
-            return asset('storage/' . $image);
+            // Normalize path - ensure it has 'products/' prefix
+            $path = $image;
+            if (!str_starts_with($path, 'products/')) {
+                $path = 'products/' . ltrim($path, '/');
+            }
+            
+            // Check if file exists in storage
+            $fullPath = storage_path('app/public/' . $path);
+            if (file_exists($fullPath)) {
+                return Storage::url($path);
+            }
+            
+            // If file doesn't exist, clear the invalid path
+            // This prevents showing broken images
         }
 
+        // Try external URL
         if (!empty($imageUrl)) {
             return $imageUrl;
         }
 
+        // Default placeholder
         return 'https://via.placeholder.com/600x600/e0e0e0/999999?text=No+Image';
     }
 

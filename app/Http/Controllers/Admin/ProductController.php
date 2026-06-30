@@ -54,24 +54,56 @@ class ProductController extends Controller
         return view('admin.products.create', compact('categories'));
     }
 
+    /**
+     * Handle image upload/URL processing for a product
+     * Returns array: [$imagePath, $imageUrl, $error]
+     */
+    private function processImage(Request $request, ?Product $product = null): array
+    {
+        $imagePath = $product?->image;
+        $imageUrl  = $product?->image_url;
+        $error = null;
+
+        // Handle explicit image removal
+        if ($request->boolean('remove_image')) {
+            if ($product) {
+                $product->deleteStoredImage();
+            }
+            return [null, null, null];
+        }
+
+        // Reject both image file AND image_url supplied at the same time
+        if ($request->hasFile('image') && !empty($request->input('image_url'))) {
+            return [null, null, 'Please choose only ONE image source: upload a file OR provide a URL, not both.'];
+        }
+
+        // Handle new file upload
+        if ($request->hasFile('image')) {
+            // Delete old image if updating
+            if ($product) {
+                $product->deleteStoredImage();
+            }
+            $imagePath = $request->file('image')->store('products', 'public');
+            $imageUrl  = null;
+        }
+        // Handle URL input
+        elseif (!empty($request->input('image_url'))) {
+            $imageUrl  = $request->input('image_url');
+            $imagePath = null;
+        }
+
+        return [$imagePath, $imageUrl, $error];
+    }
+
     public function store(Request $request)
     {
         $data = $request->validate($this->rules(), $this->messages());
 
-        // Reject both image file AND image_url supplied at the same time
-        if ($request->hasFile('image') && !empty($data['image_url'])) {
-            return back()->withErrors([
-                'image' => 'Please choose only ONE image source: upload a file OR provide a URL, not both.',
-            ])->withInput();
-        }
+        // Process image
+        [$imagePath, $imageUrl, $error] = $this->processImage($request);
 
-        $imagePath = null;
-        $imageUrl  = null;
-
-        if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store('products', 'public');
-        } elseif (!empty($data['image_url'])) {
-            $imageUrl = $data['image_url'];
+        if ($error) {
+            return back()->withErrors(['image' => $error])->withInput();
         }
 
         Product::create([
@@ -86,7 +118,7 @@ class ProductController extends Controller
         ]);
 
         return redirect()->route('admin.products.index')
-                         ->with('success', 'Product created!');
+                         ->with('success', 'Product created successfully!');
     }
 
     public function edit(Product $product)
@@ -99,33 +131,11 @@ class ProductController extends Controller
     {
         $data = $request->validate($this->rules(), $this->messages());
 
-        if ($request->hasFile('image') && !empty($data['image_url'])) {
-            return back()->withErrors([
-                'image' => 'Please choose only ONE image source: upload a file OR provide a URL, not both.',
-            ])->withInput();
-        }
+        // Process image
+        [$imagePath, $imageUrl, $error] = $this->processImage($request, $product);
 
-        // Start from existing
-        $imagePath = $product->image;
-        $imageUrl  = $product->image_url;
-
-        if ($request->boolean('remove_image')) {
-            // Explicit "remove current image" -> drop the file from disk
-            $product->deleteStoredImage();
-            $imagePath = null;
-            $imageUrl  = null;
-        } elseif ($request->hasFile('image')) {
-            // New file uploaded -> purge the old file from storage, save new path
-            $product->deleteStoredImage();
-            $imagePath = $request->file('image')->store('products', 'public');
-            $imageUrl  = null;
-        } elseif (!empty($data['image_url'])) {
-            // Only the URL changed
-            $imageUrl = $data['image_url'];
-            if ($imagePath) {
-                $product->deleteStoredImage();
-                $imagePath = null;
-            }
+        if ($error) {
+            return back()->withErrors(['image' => $error])->withInput();
         }
 
         $product->update([
@@ -140,7 +150,7 @@ class ProductController extends Controller
         ]);
 
         return redirect()->route('admin.products.index')
-                         ->with('success', 'Product updated!');
+                         ->with('success', 'Product updated successfully!');
     }
 
     public function show(Product $product)

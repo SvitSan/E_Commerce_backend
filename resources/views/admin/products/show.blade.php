@@ -19,21 +19,8 @@
     <div class="col-md-4 mb-4">
         <div class="card shadow">
             <div class="card-body text-center">
-                <img src="{{ $product->image_display }}"
-                     alt="{{ $product->name }}"
-                     class="img-fluid rounded"
-                     style="max-height: 400px; object-fit: cover;"
-                     onerror="this.src='https://via.placeholder.com/400x400?text=No+Image'">
-
-                <p class="text-muted small mt-2 mb-0">
-                    @if($product->image)
-                        <i class="bi bi-upload"></i> Uploaded file: <code>{{ $product->image }}</code>
-                    @elseif($product->image_url)
-                        <i class="bi bi-link-45deg"></i> External URL
-                    @else
-                        <i class="bi bi-image"></i> Default placeholder
-                    @endif
-                </p>
+                @component('admin.components.product-image', ['product' => $product, 'size' => 'large'])
+                @endcomponent
             </div>
         </div>
     </div>
@@ -90,17 +77,6 @@
                     <hr>
                     <h6>Description:</h6>
                     <p class="text-muted">{{ $product->description }}</p>
-                @endif
-
-                @if($product->image_url)
-                    <hr>
-                    <h6>Image Source URL:</h6>
-                    <p class="text-muted small">
-                        <i class="bi bi-link-45deg"></i>
-                        <a href="{{ $product->image_url }}" target="_blank" rel="noopener">
-                            {{ $product->image_url }}
-                        </a>
-                    </p>
                 @endif
             </div>
         </div>
