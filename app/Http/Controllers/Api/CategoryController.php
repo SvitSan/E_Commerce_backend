@@ -10,9 +10,11 @@ class CategoryController extends Controller
 {
     public function index()
     {
-        // Get all categories from database
+        // Get all categories from database with optimized query
         // withCount('products') adds products_count field automatically
-        $categories = Category::withCount('products')->get();
+        $categories = Category::select('id', 'name', 'slug', 'description')
+            ->withCount('products')
+            ->get();
 
         // Return as JSON using CategoryResource format
         return response()->json([

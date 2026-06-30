@@ -13,22 +13,19 @@ class ReviewController extends Controller
     // Public - anyone can read reviews
     public function index($productId)
     {
-        $product = Product::find($productId);
-        if (!$product) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Product not found',
-            ], 404);
-        }
+        // Validate product exists
+        $product = Product::findOrFail($productId);
 
-        $reviews = Review::where('product_id', $productId)
-            ->with('user:id,name') // only get id and name from user
+        // Get reviews with optimized query
+        $reviews = Review::select('id', 'user_id', 'product_id', 'rating', 'comment', 'created_at')
+            ->where('product_id', $productId)
+            ->with('user:id,name')
             ->latest()
             ->get();
 
         return response()->json([
             'success' => true,
-            'message' => 'Reviews fetched',
+            'message' => 'Reviews fetched successfully',
             'data'    => $reviews->map(function ($review) {
                 return [
                     'id'      => $review->id,
@@ -45,18 +42,14 @@ class ReviewController extends Controller
     // Protected - must be logged in
     public function store(Request $request, $productId)
     {
-        $request->validate([
+        // Validate review data
+        $validated = $request->validate([
             'rating'  => 'required|integer|min:1|max:5',
             'comment' => 'nullable|string|max:1000',
         ]);
 
-        $product = Product::find($productId);
-        if (!$product) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Product not found',
-            ], 404);
-        }
+        // Validate product exists
+        $product = Product::findOrFail($productId);
 
         // Check if user already reviewed this product
         $alreadyReviewed = Review::where('user_id', $request->user()->id)
@@ -66,16 +59,20 @@ class ReviewController extends Controller
         if ($alreadyReviewed) {
             return response()->json([
                 'success' => false,
-                'message' => 'You already reviewed this product',
+                'message' => 'You have already reviewed this product. Each user can only review a product once.',
             ], 409);
         }
 
+        // Create review
         $review = Review::create([
             'user_id'    => $request->user()->id,
             'product_id' => $productId,
-            'rating'     => $request->rating,
-            'comment'    => $request->comment,
+            'rating'     => $validated['rating'],
+            'comment'    => $validated['comment'],
         ]);
+
+        // Load user relationship for response
+        $review->load('user:id,name');
 
         return response()->json([
             'success' => true,
@@ -84,6 +81,8 @@ class ReviewController extends Controller
                 'id'      => $review->id,
                 'rating'  => $review->rating,
                 'comment' => $review->comment,
+                'date'    => $review->created_at->format('d M Y'),
+                'user'    => $review->user->name,
             ],
         ], 201);
     }

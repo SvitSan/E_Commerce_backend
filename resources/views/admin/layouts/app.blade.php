@@ -10,6 +10,140 @@
         .sidebar .nav-link { color: #ccc; padding: 10px 15px; border-radius: 8px; }
         .sidebar .nav-link:hover { background: #16213e; color: white; }
         .main-content { flex: 1; background: #f8f9fa; padding: 30px; }
+        
+        /* Product thumbnail styles */
+        .product-thumbnail {
+            width: 50px;
+            height: 50px;
+            object-fit: cover;
+            border-radius: 6px;
+            border: 2px solid #e0e0e0;
+            transition: transform 0.2s;
+            background-color: #f8f9fa;
+        }
+        
+        .product-thumbnail:hover {
+            transform: scale(2.5);
+            z-index: 1000;
+            position: relative;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            cursor: pointer;
+        }
+        
+        .product-thumbnail[src*="placeholder"] {
+            opacity: 0.7;
+        }
+        
+        /* No image placeholder */
+        .no-image-placeholder {
+            width: 50px;
+            height: 50px;
+            background: #f0f0f0;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #999;
+            font-size: 20px;
+            border: 2px dashed #ddd;
+        }
+        
+        .no-image-placeholder-large {
+            width: 120px;
+            height: 120px;
+            background: #f0f0f0;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #999;
+            font-size: 40px;
+            border: 2px dashed #ddd;
+        }
+        
+        /* Pagination styling */
+        .pagination {
+            margin-bottom: 0;
+        }
+        
+        .page-link {
+            color: #0d6efd;
+            border: 1px solid #dee2e6;
+            margin: 0 2px;
+            border-radius: 4px;
+        }
+        
+        .page-item.active .page-link {
+            background-color: #0d6efd;
+            border-color: #0d6efd;
+        }
+        
+        .page-link:hover {
+            color: #0a58ca;
+            background-color: #e9ecef;
+            border-color: #dee2e6;
+        }
+        
+        /* Card improvements */
+        .card {
+            border: none;
+            border-radius: 10px;
+        }
+        
+        .card-header {
+            border-radius: 10px 10px 0 0 !important;
+        }
+        
+        /* Table improvements */
+        .table {
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        
+        .table thead {
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.85rem;
+            letter-spacing: 0.5px;
+        }
+        
+        .table tbody tr {
+            transition: background-color 0.2s;
+        }
+        
+        .table tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        /* Button improvements */
+        .btn-sm {
+            padding: 0.35rem 0.75rem;
+            font-size: 0.875rem;
+        }
+        
+        /* Tab improvements */
+        .nav-tabs {
+            border-bottom: 2px solid #dee2e6;
+        }
+        
+        .nav-tabs .nav-link {
+            color: #6c757d;
+            border: none;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -2px;
+        }
+        
+        .nav-tabs .nav-link.active {
+            color: #0d6efd;
+            border-bottom: 2px solid #0d6efd;
+            background: transparent;
+        }
+        
+        .nav-tabs .nav-link:hover {
+            border-bottom: 2px solid #0d6efd;
+            color: #0d6efd;
+            background: transparent;
+        }
     </style>
 </head>
 <body>
@@ -55,5 +189,76 @@
     </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    // Image preview script — works for BOTH create and edit pages.
+    // Each preview element is optional; we just update whichever ones exist.
+    document.addEventListener('DOMContentLoaded', function() {
+        const imageFile = document.getElementById('imageFile');
+        const currentImagePreview = document.getElementById('currentImagePreview');
+        const currentPreviewImg   = document.getElementById('currentPreviewImg');
+        const newImagePreview     = document.getElementById('newImagePreview');
+        const newPreviewImg       = document.getElementById('newPreviewImg');
+
+        function showFilePreview(src) {
+            if (currentImagePreview && currentPreviewImg) {
+                currentPreviewImg.src = src;
+                currentImagePreview.style.display = 'block';
+            }
+            if (newImagePreview && newPreviewImg) {
+                newPreviewImg.src = src;
+                newImagePreview.style.display = 'block';
+            }
+        }
+
+        function hideFilePreview() {
+            if (currentImagePreview) currentImagePreview.style.display = 'none';
+            if (newImagePreview)     newImagePreview.style.display     = 'none';
+        }
+
+        if (imageFile) {
+            imageFile.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (!file) { hideFilePreview(); return; }
+                const reader = new FileReader();
+                reader.onload = function(ev) { showFilePreview(ev.target.result); };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        const imageUrl = document.getElementById('imageUrl');
+
+        if (imageUrl) {
+            let debounceTimer;
+            imageUrl.addEventListener('input', function(e) {
+                clearTimeout(debounceTimer);
+                const url = e.target.value.trim();
+
+                if (!url) {
+                    hideFilePreview();
+                    return;
+                }
+
+                if (!isValidUrl(url)) {
+                    hideFilePreview();
+                    return;
+                }
+
+                debounceTimer = setTimeout(function() {
+                    showFilePreview(url);
+                }, 400);
+            });
+        }
+    });
+
+    function isValidUrl(string) {
+        try {
+            new URL(string);
+            return true;
+        } catch (_) {
+            return false;
+        }
+    }
+</script>
 </body>
-</html> 
+</html>

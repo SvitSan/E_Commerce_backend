@@ -7,6 +7,11 @@ use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\UserController;
 
+// Redirect root to admin login
+Route::get('/', function () {
+    return redirect()->route('admin.login');
+});
+
 Route::prefix('admin')->name('admin.')->group(function () {
 
     // ---- PUBLIC: No login needed ----

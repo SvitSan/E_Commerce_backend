@@ -13,10 +13,12 @@ class WishlistController extends Controller
     // GET /api/wishlist
     public function index(Request $request)
     {
-        // Get all wishlist items for logged in user
+        // Get all wishlist items for logged in user with optimized query
         // with('product.category') loads product AND its category
-        $wishlist = Wishlist::where('user_id', $request->user()->id)
-            ->with('product.category')
+        $wishlist = Wishlist::select('id', 'user_id', 'product_id')
+            ->where('user_id', $request->user()->id)
+            ->with('product:id,name,price,image,category_id')
+            ->with('product.category:id,name')
             ->get();
 
         // Extract just the products from wishlist
@@ -34,14 +36,8 @@ class WishlistController extends Controller
     // POST /api/wishlist/{productId}
     public function store(Request $request, $productId)
     {
-        // Check product exists
-        $product = Product::find($productId);
-        if (!$product) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Product not found',
-            ], 404);
-        }
+        // Validate product exists
+        $product = Product::findOrFail($productId);
 
         // Check if already in wishlist - prevent duplicates
         $exists = Wishlist::where('user_id', $request->user()->id)
@@ -51,7 +47,7 @@ class WishlistController extends Controller
         if ($exists) {
             return response()->json([
                 'success' => false,
-                'message' => 'Product already in wishlist',
+                'message' => 'Product is already in your wishlist',
             ], 409); // 409 = Conflict
         }
 
@@ -63,7 +59,7 @@ class WishlistController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Added to wishlist',
+            'message' => 'Product added to wishlist successfully',
         ], 201);
     }
 
@@ -71,7 +67,7 @@ class WishlistController extends Controller
     public function destroy(Request $request, $productId)
     {
         // Find and delete wishlist item
-        // Must belong to logged in user - cannot delete other user's wishlist!
+        // Must belong to logged in user - security check
         $deleted = Wishlist::where('user_id', $request->user()->id)
             ->where('product_id', $productId)
             ->delete();
@@ -85,7 +81,7 @@ class WishlistController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Removed from wishlist',
+            'message' => 'Product removed from wishlist',
         ]);
     }
 }

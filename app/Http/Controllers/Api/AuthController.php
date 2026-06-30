@@ -14,23 +14,23 @@ class AuthController extends Controller
     // POST /api/register
     public function register(Request $request)
     {
-        // Validate input from Vue
-        $request->validate([
-            'name'     => 'required|string|max:255',
-            'email'    => 'required|email|unique:users,email', // email must be unique
-            'password' => 'required|string|min:8|confirmed',   // confirmed means password_confirmation must match
+        // Validate input from Vue with detailed rules
+        $validated = $request->validate([
+            'name'                  => 'required|string|max:255',
+            'email'                 => 'required|email|unique:users,email|max:255',
+            'password'              => 'required|string|min:8|confirmed|max:255',
+            'password_confirmation' => 'required|string',
         ]);
 
         // Create new user in database
         // Hash::make() encrypts the password - NEVER store plain password!
         $user = User::create([
-            'name'     => $request->name,
-            'email'    => $request->email,
-            'password' => Hash::make($request->password),
+            'name'     => $validated['name'],
+            'email'    => $validated['email'],
+            'password' => Hash::make($validated['password']),
         ]);
 
         // Create token for this user so they can login immediately after register
-        // 'auth_token' is just a name we give to this token
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
@@ -42,7 +42,6 @@ class AuthController extends Controller
                     'name'  => $user->name,
                     'email' => $user->email,
                 ],
-                // Vue will save this token in localStorage
                 'token' => $token,
             ],
         ], 201); // 201 = Created
@@ -51,9 +50,10 @@ class AuthController extends Controller
     // POST /api/login
     public function login(Request $request)
     {
-        $request->validate([
-            'email'    => 'required|email',
-            'password' => 'required',
+        // Validate login credentials
+        $validated = $request->validate([
+            'email'    => 'required|email|max:255',
+            'password' => 'required|string|min:8',
         ]);
 
         // Auth::attempt() checks email and password
@@ -61,7 +61,7 @@ class AuthController extends Controller
         if (!Auth::attempt($request->only('email', 'password'))) {
             return response()->json([
                 'success' => false,
-                'message' => 'Wrong email or password',
+                'message' => 'Invalid email or password',
                 'data'    => null,
             ], 401); // 401 = Unauthorized
         }
@@ -69,7 +69,7 @@ class AuthController extends Controller
         // Get the logged in user
         $user = Auth::user();
 
-        // Delete old tokens (optional - prevents multiple sessions)
+        // Delete old tokens (prevents multiple sessions)
         $user->tokens()->delete();
 
         // Create fresh token
@@ -84,7 +84,7 @@ class AuthController extends Controller
                     'name'  => $user->name,
                     'email' => $user->email,
                 ],
-                'token' => $token, // Vue saves this!
+                'token' => $token,
             ],
         ]);
     }

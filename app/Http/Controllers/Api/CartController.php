@@ -12,8 +12,10 @@ class CartController extends Controller
     // GET /api/cart
     public function index(Request $request)
     {
-        $cartItems = Cart::where('user_id', $request->user()->id)
-            ->with('product.category')
+        $cartItems = Cart::select('id', 'user_id', 'product_id', 'quantity')
+            ->where('user_id', $request->user()->id)
+            ->with('product:id,name,price,stock,image,category_id')
+            ->with('product.category:id,name')
             ->get();
 
         // Build cart response with subtotals
@@ -52,42 +54,54 @@ class CartController extends Controller
     // POST /api/cart/{productId}
     public function store(Request $request, $productId)
     {
-        $request->validate([
-            'quantity' => 'integer|min:1',
+        // Validate request data
+        $validated = $request->validate([
+            'quantity' => 'nullable|integer|min:1|max:99',
         ]);
 
-        $product = Product::find($productId);
-        if (!$product) {
+        $quantity = $validated['quantity'] ?? 1;
+
+        // Find product or return 404
+        $product = Product::findOrFail($productId);
+
+        // Check if product is in stock
+        if ($product->stock <= 0) {
             return response()->json([
                 'success' => false,
-                'message' => 'Product not found',
-            ], 404);
-        }
-
-        $quantity = $request->get('quantity', 1);
-
-        // Check stock available
-        if ($product->stock < $quantity) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Not enough stock available',
+                'message' => 'Product is out of stock',
             ], 422);
         }
 
-        // If product already in cart → just increase quantity
-        // firstOrCreate finds existing or creates new
+        // Check if requested quantity is available
+        if ($product->stock < $quantity) {
+            return response()->json([
+                'success' => false,
+                'message' => "Only {$product->stock} items available in stock",
+            ], 422);
+        }
+
+        // Check if product already in cart
         $cartItem = Cart::where('user_id', $request->user()->id)
             ->where('product_id', $productId)
             ->first();
 
         if ($cartItem) {
-            // Already in cart - add more quantity
-            $cartItem->update([
-                'quantity' => $cartItem->quantity + $quantity
-            ]);
+            // Calculate new total quantity
+            $newQuantity = $cartItem->quantity + $quantity;
+
+            // Check if new quantity exceeds stock
+            if ($newQuantity > $product->stock) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Cannot add more. Only {$product->stock} items available. You already have {$cartItem->quantity} in cart",
+                ], 422);
+            }
+
+            // Update existing cart item
+            $cartItem->update(['quantity' => $newQuantity]);
             $message = 'Cart quantity updated';
         } else {
-            // New item - add to cart
+            // Create new cart item
             Cart::create([
                 'user_id'    => $request->user()->id,
                 'product_id' => $productId,
@@ -105,34 +119,32 @@ class CartController extends Controller
     // PUT /api/cart/{productId}
     public function update(Request $request, $productId)
     {
-        $request->validate([
-            'quantity' => 'required|integer|min:1',
+        // Validate request data
+        $validated = $request->validate([
+            'quantity' => 'required|integer|min:1|max:99',
         ]);
 
+        // Find cart item or return 404
         $cartItem = Cart::where('user_id', $request->user()->id)
             ->where('product_id', $productId)
-            ->first();
+            ->firstOrFail();
 
-        if (!$cartItem) {
+        $newQuantity = $validated['quantity'];
+
+        // Check stock availability
+        if ($cartItem->product->stock < $newQuantity) {
             return response()->json([
                 'success' => false,
-                'message' => 'Item not in cart',
-            ], 404);
-        }
-
-        // Check stock
-        if ($cartItem->product->stock < $request->quantity) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Not enough stock',
+                'message' => "Only {$cartItem->product->stock} items available in stock",
             ], 422);
         }
 
-        $cartItem->update(['quantity' => $request->quantity]);
+        // Update cart item
+        $cartItem->update(['quantity' => $newQuantity]);
 
         return response()->json([
             'success' => true,
-            'message' => 'Cart updated',
+            'message' => 'Cart updated successfully',
         ]);
     }
 

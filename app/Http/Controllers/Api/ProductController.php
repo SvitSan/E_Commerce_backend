@@ -14,10 +14,11 @@ class ProductController extends Controller
     // GET /api/products?min_price=10&max_price=100
     public function index(Request $request)
     {
-        // Start building query
+        // Start building query with select to optimize
         // withAvg = calculate average rating from reviews table
         // withCount = count how many reviews this product has
-        $query = Product::with('category')
+        $query = Product::select('id', 'name', 'slug', 'description', 'price', 'stock', 'image', 'category_id', 'created_at')
+            ->with('category:id,name')
             ->withAvg('reviews', 'rating')
             ->withCount('reviews');
 
@@ -58,10 +59,11 @@ class ProductController extends Controller
     // GET /api/products/{id}
     public function show($id)
     {
-        // Find product by ID
+        // Find product by ID with optimized select
         // with('category') loads category relationship
         // withAvg loads average star rating
-        $product = Product::with('category')
+        $product = Product::select('id', 'name', 'slug', 'description', 'price', 'stock', 'image', 'category_id', 'created_at')
+            ->with('category:id,name')
             ->withAvg('reviews', 'rating')
             ->withCount('reviews')
             ->find($id);
@@ -85,23 +87,22 @@ class ProductController extends Controller
     // GET /api/products/search?q=iphone
     public function search(Request $request)
     {
-        // q = search keyword from Vue
-        $keyword = $request->get('q', '');
+        // Validate search query
+        $request->validate([
+            'q' => 'required|string|min:2|max:100',
+        ]);
 
-        if (empty($keyword)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Please provide search keyword',
-                'data'    => [],
-            ]);
-        }
+        $keyword = $request->get('q');
 
-        // LIKE '%iphone%' means find anything containing "iphone"
-        $products = Product::with('category')
+        // Search in name and description with optimized query
+        $products = Product::select('id', 'name', 'slug', 'description', 'price', 'stock', 'image', 'category_id', 'created_at')
+            ->with('category:id,name')
             ->withAvg('reviews', 'rating')
             ->withCount('reviews')
-            ->where('name', 'LIKE', "%{$keyword}%")
-            ->orWhere('description', 'LIKE', "%{$keyword}%")
+            ->where(function ($query) use ($keyword) {
+                $query->where('name', 'LIKE', "%{$keyword}%")
+                      ->orWhere('description', 'LIKE', "%{$keyword}%");
+            })
             ->paginate(12);
 
         return response()->json([

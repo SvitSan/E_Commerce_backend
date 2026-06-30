@@ -1,14 +1,23 @@
 <?php
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
 class Category extends Model
 {
-    // These fields can be saved to database
-    protected $fillable = ['name', 'slug', 'description'];
+    /**
+     * The attributes that are mass assignable.
+     */
+    protected $fillable = [
+        'name',
+        'slug',
+        'description',
+    ];
 
-    // One category has many products
+    /**
+     * Get the products for the category.
+     */
     public function products()
     {
         return $this->hasMany(Product::class);

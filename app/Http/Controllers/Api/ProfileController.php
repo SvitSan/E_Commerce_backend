@@ -31,26 +31,26 @@ class ProfileController extends Controller
     {
         $user = $request->user();
 
-        $request->validate([
+        // Validate profile update
+        $validated = $request->validate([
             'name'  => 'required|string|max:255',
-
-            // unique:users,email means email must be unique in users table
-            // ignore:{$user->id} means ignore current user's own email
-            'email' => 'required|email|unique:users,email,' . $user->id,
+            'email' => 'required|email|max:255|unique:users,email,' . $user->id,
         ]);
 
+        // Update user profile
         $user->update([
-            'name'  => $request->name,
-            'email' => $request->email,
+            'name'  => $validated['name'],
+            'email' => $validated['email'],
         ]);
 
         return response()->json([
             'success' => true,
             'message' => 'Profile updated successfully',
             'data'    => [
-                'id'    => $user->id,
-                'name'  => $user->name,
-                'email' => $user->email,
+                'id'         => $user->id,
+                'name'       => $user->name,
+                'email'      => $user->email,
+                'created_at' => $user->created_at->format('d M Y'),
             ],
         ]);
     }
@@ -60,29 +60,41 @@ class ProfileController extends Controller
     {
         $user = $request->user();
 
-        $request->validate([
-            'current_password' => 'required',
-            'new_password'     => 'required|min:8|confirmed', // new_password_confirmation must match
+        // Validate password change request
+        $validated = $request->validate([
+            'current_password' => 'required|string|min:8',
+            'new_password'     => 'required|string|min:8|confirmed|max:255',
         ]);
 
-        // Check if current password is correct
-        // Hash::check() compares plain text with hashed password
-        if (!Hash::check($request->current_password, $user->password)) {
+        // Verify current password
+        if (!Hash::check($validated['current_password'], $user->password)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Current password is wrong',
+                'message' => 'Current password is incorrect',
                 'data'    => null,
             ], 422);
         }
 
-        // Save new password (hashed)
+        // Check if new password is different from current
+        if (Hash::check($validated['new_password'], $user->password)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'New password must be different from current password',
+                'data'    => null,
+            ], 422);
+        }
+
+        // Update password
         $user->update([
-            'password' => Hash::make($request->new_password),
+            'password' => Hash::make($validated['new_password']),
         ]);
+
+        // Revoke all existing tokens (force re-login on all devices)
+        $user->tokens()->delete();
 
         return response()->json([
             'success' => true,
-            'message' => 'Password changed successfully',
+            'message' => 'Password changed successfully. Please login again.',
             'data'    => null,
         ]);
     }
